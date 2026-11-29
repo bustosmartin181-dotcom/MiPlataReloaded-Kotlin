@@ -182,6 +182,8 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
         com.miplata.reloaded.widget.Widget.actualizar(ctx)
         /* la copia automática ya la escribe el Almacén cada vez que guarda un cambio */
     }
+    /* Al abrir: se fija si el teléfono tiene Gemini Nano (y si se puede bajar, Android lo empieza a bajar) */
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.miplata.reloaded.ia.NanoLocal.preparar() } } }
     /* Al abrir: cierre nocturno de los días que quedaron sin cerrar (si la app estaba cerrada a medianoche) */
     LaunchedEffect(Unit) { if (almacen.cambiarSiHace { com.miplata.reloaded.nucleo.Periodo.congelarDias(it, Fechas.hoy()) }) vuelta++ }
     LaunchedEffect(Unit) {
@@ -393,9 +395,16 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
         dictar = { dictandoCharla = true },
         estado = { almacen.estado },
         gemini = { pregunta, historial ->
-            if (com.miplata.reloaded.ia.Gemini.clave(ctx).isBlank()) null
-            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.miplata.reloaded.ia.Gemini.preguntar(ctx, com.miplata.reloaded.ia.Gemini.contexto(almacen.estado!!), historial.dropLast(1), pregunta) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val contexto = com.miplata.reloaded.ia.Gemini.contexto(almacen.estado!!)
+                /* 1) Gemini Nano en el teléfono (sin internet) · 2) Gemini por internet, si hay clave */
+                val local = runCatching { com.miplata.reloaded.ia.NanoLocal.preguntar(contexto, historial.dropLast(1), pregunta) }.getOrNull()
+                when {
+                    local != null -> local + "\n\n📱 Gemini Nano, sin internet"
+                    com.miplata.reloaded.ia.Gemini.clave(ctx).isBlank() -> null
+                    else -> com.miplata.reloaded.ia.Gemini.preguntar(ctx, contexto, historial.dropLast(1), pregunta) + "\n\n🌐 Gemini por internet"
+                }
+            }
         },
         yaPase = { pendientePase = it; hojaHoy = "pase" },
         abrirMP = ::abrirMP,

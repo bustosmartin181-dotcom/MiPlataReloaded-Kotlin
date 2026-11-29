@@ -160,6 +160,16 @@ fun PantallaMas(S: Estado, version: String, a: AccionesAjustes) {
             Subtitulo("Charlá con Gemini sobre tus gastos, escribiendo o en una charla de voz en vivo.")
             Button(onClick = a.abrirIA, Modifier.fillMaxWidth()) { Text("Abrir el asistente") }
         }
+        Tarjeta {
+            Titulo("📱 IA en tu teléfono")
+            Subtitulo("Si tu teléfono tiene Gemini Nano (viene con Android, en AICore), la charla le pregunta a esa IA sin internet y sin clave. La app no la trae adentro: usa la que ya tenés.")
+            var estadoNano by remember { mutableStateOf(com.miplata.reloaded.ia.NanoLocal.textoEstado()) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.miplata.reloaded.ia.NanoLocal.preparar() } }
+                estadoNano = com.miplata.reloaded.ia.NanoLocal.textoEstado()
+            }
+            Text(estadoNano, fontSize = 14.sp, color = k.texto)
+        }
         TarjetaIA(a.abrirWebIA, a.avisar)
 
         var eligiendoHoraRec by remember { mutableStateOf(false) }

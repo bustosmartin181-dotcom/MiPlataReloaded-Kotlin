@@ -50,7 +50,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     // El lector de texto de la foto (ML Kit) necesita sus modelos sin comprimir dentro del APK
     androidResources { noCompress += listOf("tflite", "binarypb", "fb", "bincfg", "pb", "conv_model", "lstm_model") }
@@ -71,6 +70,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")      // charla en vivo con Gemini (WebSocket)
     // Leer la foto de la planilla del taller en el teléfono, sin internet
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Gemini Nano en el teléfono (AICore): la IA ya viene en Android, la app no la trae adentro
+    implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
@@ -78,4 +79,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
