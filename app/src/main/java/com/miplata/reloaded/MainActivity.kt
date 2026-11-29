@@ -674,14 +674,7 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
     /* La tarjeta de una persona de "Me deben", levantada al frente (fuera del borroso) */
     LaunchedEffect(pager.currentPage, masAbierto) { com.miplata.reloaded.ui.FocoDeuda.cerrarYa() }
 
-    /* "Ayudá al creador" flotante: burbuja que se convierte en el cartel grande */
-    ColaboraFlotante(puede = estado != null && pager.currentPage == 1 && !masAbierto && !estado.demo && !Demo.corriendo &&
-        estado.spent.size >= 5 && hojaHoy.isEmpty() && !hojaAbierta && com.miplata.reloaded.ui.FocoDeuda.clave == null,
-        alCopiar = { MercadoPago.copiar(ctx, "Alias", MercadoPago.ALIAS_CREADOR); aviso("Alias copiado: ${MercadoPago.ALIAS_CREADOR} 🙌") },
-        alAbrirMP = ::abrirMP,
-        alYaColabore = { Colabora.yaColaboro(ctx); aviso("¡Gracias de corazón! 💚") },
-        alCambiarAbierto = { colaboraAbierta = it },
-        corazon = estado != null && pager.currentPage == 1 && !masAbierto && hojaHoy.isEmpty() && !hojaAbierta && com.miplata.reloaded.ui.FocoDeuda.clave == null && !Demo.vitrina && !Demo.bienvenida)
+    /* Sin burbuja "Ayudá al creador" en Mi Plata Viva (queda solo en la app web pública) */
 
     if (dictandoCharla && estado != null) Escuchador({ t -> dictandoCharla = false; Conversacion.enviar(t, accionesViva, nombre.ifEmpty { "Martín" }, alcanceNav) },
         { dictandoCharla = false }, "Ej: gasté 3000 en nafta")
