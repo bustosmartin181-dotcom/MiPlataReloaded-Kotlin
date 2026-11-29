@@ -43,18 +43,18 @@ jobs:
         run: ./gradlew :app:assembleRelease
 
       - name: Ponerle nombre con la versión
-        run: cp app/build/outputs/apk/release/app-release.apk "MiPlataReloaded-12.0.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "MiPlataViva-12.0.${{ github.run_number }}.apk"
 
       - name: Subir el APK
         uses: actions/upload-artifact@v4
         with:
-          name: MiPlataReloaded-APK
-          path: MiPlataReloaded-*.apk
+          name: MiPlataViva-APK
+          path: MiPlataViva-*.apk
 
       - name: Publicar el APK como versión descargable
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v12.0.${{ github.run_number }}
-          name: Mi Plata Reloaded 12.0.${{ github.run_number }}
+          name: Mi Plata Viva 12.0.${{ github.run_number }}
           body: APK firmado con la clave fija; se instala encima de la versión anterior.
-          files: MiPlataReloaded-*.apk
+          files: MiPlataViva-*.apk

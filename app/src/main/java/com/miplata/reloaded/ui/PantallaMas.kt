@@ -51,7 +51,7 @@ fun PantallaMas(S: Estado, version: String, a: AccionesAjustes) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp, 10.dp, 16.dp, 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TituloPantalla("Más")
+        TituloPantalla("Ajustes")
 
         Seccion("Vos")
         Tarjeta {
@@ -116,11 +116,10 @@ fun PantallaMas(S: Estado, version: String, a: AccionesAjustes) {
             Interruptor("Sumar rendimiento a mi dinero disponible", S.rendDispOn, a.rendDisp)
             if (S.modoFondo) Interruptor("Sumar rendimiento a mi fondo de ahorro", S.rendOn, a.rendFondo)
             if (S.rendDispOn || S.rendOn) {
-                Interruptor("Actualizar la tasa sola", S.rendTasaAuto, a.tasaAuto,
-                    "La baja de internet: la TNA de Mercado Fondo (el fondo donde rinde tu plata de Mercado Pago), publicada por la CNV. Si escribís una tasa a mano, se apaga.")
                 OutlinedTextField(tasa, { tasa = it.filter { c -> c.isDigit() || c == ',' || c == '.' } }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Tasa anual (TNA)") }, suffix = { Text("%") })
                 Button(onClick = { a.tasa(aNumero(tasa).coerceIn(0.0, 300.0)) }) { Text("Guardar tasa") }
+                Text("Fijate la tasa de Mercado Pago en la app y escribila acá cuando cambie.", fontSize = 12.sp, color = k.suave)
             }
             if (S.rendOn && S.modoFondo) Interruptor("Mi fondo ya está en Mercado Pago", S.rendEnMP, a.rendEnMP,
                 "Así el rendimiento del fondo cuenta al comparar con tus cuentas")
@@ -202,8 +201,6 @@ fun PantallaMas(S: Estado, version: String, a: AccionesAjustes) {
             }
         }
 
-        TarjetaCierres(a.copias, a.restaurarCierre)
-
         Seccion("Apariencia y privacidad")
         Tarjeta {
             Titulo("Apariencia")
@@ -230,20 +227,6 @@ fun PantallaMas(S: Estado, version: String, a: AccionesAjustes) {
         }
 
         Seccion("Sistema")
-        Tarjeta {
-            Titulo("Modo demo")
-            Subtitulo(if (S.demo) "Estás viendo datos de ejemplo. Tus datos reales están guardados aparte." else "Muestra datos de ejemplo para grabar un video o sacar capturas sin mostrar tu plata. Tus datos quedan guardados aparte.")
-            if (S.demo) {
-                Text("▶️ Demo automática para grabar", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = LocalColores.current.texto)
-                Subtitulo("Se escribe sola: carga el sueldo y los gastos, anota gastos, muestra cómo pasa a mañana y pone el objetivo por día. " +
-                    "Pasos: 1) empezá a grabar la pantalla del teléfono, 2) volvé acá y tocá Reproducir, 3) hay 5 segundos de cuenta regresiva y arranca. Para cortarla, tocá 3 veces la pantalla.")
-                Interruptor("Mostrar frases en pantalla", Demo.conFrases, { Demo.conFrases = it })
-                Button(onClick = a.reproducirDemo, Modifier.fillMaxWidth()) { Text("▶️ Reproducir demo") }
-                OutlinedButton(onClick = { a.demo(false) }, Modifier.fillMaxWidth()) { Text("Salir del modo demo") }
-            }
-            else OutlinedButton(onClick = { a.demo(true) }, Modifier.fillMaxWidth()) { Text("Activar modo demo") }
-        }
-
         TarjetaNovedades()
 
         var borrando by remember { mutableStateOf(false) }
@@ -270,7 +253,7 @@ fun PantallaMas(S: Estado, version: String, a: AccionesAjustes) {
             Titulo("Acerca de")
             Renglon("Versión", version, negrita = false)
             Renglon("Motor de cálculo", "el mismo de Mi plata", negrita = false)
-            Renglon("Diseño", "Mi Plata Reloaded", negrita = false)
+            Renglon("App", "Mi Plata Viva", negrita = false)
         }
 
         TarjetaColabora(a.copiarAlias, a.abrirMP)

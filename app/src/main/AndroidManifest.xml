@@ -22,7 +22,7 @@
     </queries>
     <application
         android:allowBackup="true"
-        android:label="Mi Plata"
+        android:label="Mi Plata Viva"
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
@@ -42,13 +42,13 @@
             android:excludeFromRecents="true"
             android:taskAffinity="com.miplata.reloaded.ventanita"
             android:windowSoftInputMode="adjustResize" />
-        <receiver android:name=".widget.ReceptorWidgetHoy" android:exported="true" android:label="Mi Plata · Hoy">
+        <receiver android:name=".widget.ReceptorWidgetHoy" android:exported="true" android:label="Plata Viva · Hoy">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_hoy" />
         </receiver>
-        <receiver android:name=".widget.ReceptorWidgetVoz" android:exported="true" android:label="Mi Plata · Dictar gasto">
+        <receiver android:name=".widget.ReceptorWidgetVoz" android:exported="true" android:label="Plata Viva · Dictar gasto">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -62,7 +62,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/archivos" />
         </provider>
         <!-- Lee SOLO las notificaciones de Mercado Pago, para anotar la plata que te entra -->
-        <service android:name=".aviso.EscuchaMP" android:exported="true" android:label="Mi Plata · plata que te entra"
+        <service android:name=".aviso.EscuchaMP" android:exported="true" android:label="Plata Viva · plata que te entra"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

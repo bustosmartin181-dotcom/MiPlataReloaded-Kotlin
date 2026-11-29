@@ -130,7 +130,7 @@ fun ColaboraFlotante(puede: Boolean, alCopiar: () -> Unit, alAbrirMP: () -> Unit
 
     /* Debajo: el corazón fijo (o la burbuja del aviso). Mientras el cartel se abre, se desvanece. */
     Box(Modifier.fillMaxSize().alpha(1f - abierto.value)) {
-        if (fase == Fase.BURBUJA) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 96.dp, start = 20.dp, end = 20.dp),
+        if (fase == Fase.BURBUJA) Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 150.dp, start = 20.dp, end = 20.dp),
             contentAlignment = Alignment.BottomCenter) {
             Burbuja(restante.value, abrir, cerrar, guardarOrigen.demo("colabora.burbuja", accion = { Demo.colabora = 2 }))
         }

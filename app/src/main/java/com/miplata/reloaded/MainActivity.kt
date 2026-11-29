@@ -87,7 +87,12 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
     var vuelta by remember { mutableIntStateOf(0) }          // sube cada vez que cambian los datos
     val estado = remember(vuelta) { almacen.estado }
     val nombre = remember(vuelta) { almacen.crudo?.get("nombre").texto()?.takeIf { it.isNotBlank() } ?: "" }
-    var pestana by rememberSaveable { mutableStateOf(Destino.PULSO) }
+    /* Mi Plata Viva: tres páginas que se deslizan (0 Días · 1 Charla · 2 Plan) y Más arriba de todo */
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = 1) { 3 }
+    var masAbierto by rememberSaveable { mutableStateOf(false) }
+    var dictandoCharla by remember { mutableStateOf(false) }
+    val alcanceNav = rememberCoroutineScope()
+    fun irA(p: Int) { masAbierto = false; alcanceNav.launch { pager.animateScrollToPage(p) } }
     var hojaAbierta by remember { mutableStateOf(false) }
     var conDictado by remember { mutableStateOf(false) }           // abrir la ventanita escuchando
     var editando by remember { mutableStateOf<Movimiento?>(null) }
@@ -131,7 +136,7 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
         hojaAbierta = true
     }
     /** Desayuno / merienda: pedidos, lista para comprar y "Ya pagué" */
-    fun abrirTaller() { hojaAbierta = false; pestana = Destino.PULSO; Vistas.pulso = 0; hojaHoy = "pedidos" }
+    fun abrirTaller() { hojaAbierta = false; irA(1); hojaHoy = "pedidos" }
     fun pagarTaller(cosas: Set<String>? = null) { hojaHoy = ""; editando = null; conDictado = false; tallerAlAbrir = true; prepararPago(cosas); hojaAbierta = true }
     fun aviso(t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
@@ -194,7 +199,7 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
             .onSuccess { aviso("Excel guardado") }.onFailure { aviso("No pude guardar el Excel") }
     }
     val exportarPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        if (uri != null && estado != null) runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { com.miplata.reloaded.exportar.Exportar.pdf(com.miplata.reloaded.exportar.Exportar.datos(estado, Fechas.hoy()), "Mi plata v$version", it) } }
+        if (uri != null && estado != null) runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { com.miplata.reloaded.exportar.Exportar.pdf(com.miplata.reloaded.exportar.Exportar.datos(estado, Fechas.hoy()), "Mi Plata Viva v$version", it) } }
             .onSuccess { aviso("PDF guardado") }.onFailure { aviso("No pude guardar el PDF") }
     }
     var pidiendoPinOjo by remember { mutableStateOf(false) }
@@ -227,17 +232,6 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
                 campo("rendTasas", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonObject(mapOf(
                     "d" to kotlinx.serialization.json.JsonPrimitive("2026-11-20"), "t" to com.miplata.reloaded.nucleo.num(18.9), "a" to com.miplata.reloaded.nucleo.num(19.8))))))
             pm.edit().putBoolean("tasa_hist_1", true).apply()
-        }
-    }
-    /* Tasa de Mercado Pago automática (Mercado Fondo, datos de la CNV): si cambió, se actualiza sola */
-    LaunchedEffect(Unit) {
-        val e = estado
-        if (e != null && (e.rendOn || e.rendDispOn) && e.rendTasaAuto && TasaMP.toca(ctx)) {
-            val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TasaMP.bajar(ctx) }
-            if (d != null && Math.abs(d.tasa - e.rendTasa) >= 0.05) {
-                almacen.cambiarTasa(d.tasa); vuelta++
-                aviso("Mercado Pago ahora rinde ${formatoTasa(d.tasa)}%: tasa actualizada")
-            }
         }
     }
     fun abrirMP() { if (!MercadoPago.abrir(ctx)) aviso("No encontré la app de Mercado Pago") }
@@ -284,7 +278,7 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
     fun cargarDemo() { almacen.entrarDemo(estadoDemo(almacen.crudo)); hojaAbierta = false; editando = null; hojaHoy = ""; vuelta++ }
     fun reproducirDemo() { alcance.launch {
         val colorAntes = almacen.crudo?.get("color")
-        Demo.correr(preparar = { cargarDemo(); pestana = Destino.PULSO; Vistas.pulso = 0; Vistas.plan = 0 },
+        Demo.correr(preparar = { cargarDemo(); irA(1); Vistas.plan = 0 },
             guion = { guionMiPlata(AccionesDemo(
                 calculo = { almacen.estado?.let { Nucleo.calcular(it, Fechas.hoy()) } },
                 ultimoGasto = { almacen.estado?.spent?.maxByOrNull { it.id }?.id },
@@ -351,7 +345,7 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
         confirmButton = { TextButton(onClick = { elegirFoto = false; runCatching { sacarFoto.launch(uriFoto) }.onFailure { aviso("No pude abrir la cámara") } }) { Text("📷 Sacar foto") } },
         dismissButton = { TextButton(onClick = { elegirFoto = false; galeria.launch("image/*") }) { Text("🖼️ De la galería") } })
     /* Se tocó el aviso del taller */
-    LaunchedEffect(pedidoTaller.value) { if (pedidoTaller.value && estado != null) { pedidoTaller.value = false; pestana = Destino.PULSO; abrirTaller() } }
+    LaunchedEffect(pedidoTaller.value) { if (pedidoTaller.value && estado != null) { pedidoTaller.value = false; irA(1); abrirTaller() } }
 
     if (bloqueada.value && estado != null) {
         PantallaBloqueo(errorPin) { pin ->
@@ -365,41 +359,63 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
         return
     }
 
+    /* La charla: lo que puede hacer con tus datos */
+    val accionesViva = AccionesViva(
+        anotar = { i ->
+            when (i) {
+                is Intencion.Gasto -> almacen.anotar(i.monto, i.nota.ifBlank { i.categoria ?: "Gasto" }, i.categoria, false, false, efectivo = i.efectivo)
+                is Intencion.Entrada -> almacen.anotar(i.monto, i.nota.ifBlank { "Entrada" }, null, true, false, efectivo = i.efectivo)
+                is Intencion.MeDeben -> almacen.anotar(i.monto, i.nota.ifBlank { "Te deben" }, null, false, true)
+                else -> {}
+            }
+            vuelta++
+            almacen.estado?.spent?.maxByOrNull { it.id }?.id
+        },
+        borrar = { almacen.borrarMovimiento(it); vuelta++ },
+        editar = { id -> almacen.estado?.spent?.firstOrNull { it.id == id }?.let { m ->
+            editando = m; conDictado = false; tallerAlAbrir = false; montoIni = ""; partesIni = emptyMap(); queLlevoIni = emptyMap(); notaIni = ""; cosasEnPago = null; hojaAbierta = true } },
+        ir = { l -> when (l) {
+            Lugar.PLAN -> { Vistas.plan = 0; irA(2) }
+            Lugar.DIAS -> { Vistas.dias = 0; irA(0) }
+            Lugar.OBJETIVO -> { Vistas.dias = 1; irA(0) }
+            Lugar.MAS -> masAbierto = true
+            Lugar.FONDO -> if (estado != null && Nucleo.calcular(estado, Fechas.hoy()).fondo.activo) hojaHoy = "fondo" else { Vistas.plan = 1; irA(2) }
+            Lugar.CUENTAS -> hojaHoy = "cuentas"
+            Lugar.RESUMEN -> hojaHoy = "resumen"
+            Lugar.TALLER -> abrirTaller()
+            Lugar.MEDEBEN -> hojaHoy = "medeben"
+            Lugar.MOVIMIENTOS -> hojaHoy = "movs"
+            Lugar.IA -> hojaHoy = "ia"
+            Lugar.PERIODO -> { irAPeriodoNuevo = true; Vistas.plan = 0; irA(2) }
+        } },
+        tema = { campo("tema", JsonPrimitive(it)) },
+        formulario = { abrirAnotar() },
+        dictar = { dictandoCharla = true },
+        estado = { almacen.estado },
+        gemini = { pregunta, historial ->
+            if (com.miplata.reloaded.ia.Gemini.clave(ctx).isBlank()) null
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.miplata.reloaded.ia.Gemini.preguntar(ctx, com.miplata.reloaded.ia.Gemini.contexto(almacen.estado!!), historial.dropLast(1), pregunta) }
+        },
+        yaPase = { pendientePase = it; hojaHoy = "pase" },
+        abrirMP = ::abrirMP,
+        periodoNuevo = { irAPeriodoNuevo = true; Vistas.plan = 0; irA(2) },
+        ojo = { if (Privacidad.mostrando || estado?.pin.isNullOrEmpty()) Privacidad.mostrando = !Privacidad.mostrando else pidiendoPinOjo = true },
+        mas = { masAbierto = true },
+        taller = { abrirTaller() },
+    )
+
     Box(Modifier.fillMaxSize().background(k.fondo)) { FondoArgentina() }
     /* Con el cartel "Ayudá al creador" abierto, la app queda borrosa detrás (Android 12 o más nuevo) */
     val borroso by androidx.compose.animation.core.animateDpAsState(if (colaboraAbierta || com.miplata.reloaded.ui.FocoDeuda.abierto) 14.dp else 0.dp, label = "borroso")
-    Scaffold(modifier = Modifier.blur(borroso), containerColor = if (k.argentina) androidx.compose.ui.graphics.Color.Transparent else k.fondo, bottomBar = {
-        if (estado != null && !Demo.bienvenida) BarraNavegacion(pestana, { pestana = it }, alAnotar = { abrirAnotar() }, alDictar = { abrirAnotar(dictar = true) })
-    }) { relleno ->
+    Scaffold(modifier = Modifier.blur(borroso), containerColor = if (k.argentina) androidx.compose.ui.graphics.Color.Transparent else k.fondo) { relleno ->
         Box(Modifier.padding(relleno).fillMaxSize()) {
             if (estado == null || Demo.bienvenida) Bienvenida(abrirImportar) { n, sueldo, ini, fin, gastos ->
-                if (Demo.corriendo) { almacen.entrarDemo(estadoDemo(almacen.crudo)); Demo.bienvenida = false; pestana = Destino.PULSO; vuelta++ }
-                else { almacen.empezarDeCero(n, sueldo, ini, fin, gastos); vuelta++; aviso("¡Bienvenido a Mi Plata Reloaded!") } }
+                if (Demo.corriendo) { almacen.entrarDemo(estadoDemo(almacen.crudo)); Demo.bienvenida = false; irA(1); vuelta++ }
+                else { almacen.empezarDeCero(n, sueldo, ini, fin, gastos); vuelta++; aviso("¡Bienvenido a Mi Plata Viva!") } }
             else {
-                val tocar: (Movimiento) -> Unit = { editando = it; conDictado = false; hojaAbierta = true }
-                when (pestana) {
-                    Destino.PULSO -> PantallaPulso(estado, nombre.ifEmpty { "Martín" }, tocar,
-                        alAbrirFondo = { hojaHoy = "fondo" }, alAbrirCuentas = { hojaHoy = "cuentas" },
-                        alYaPase = { pendientePase = it; hojaHoy = "pase" }, alDejarEnDisponible = { pendienteDejar = it; hojaHoy = "dejar" }, alAbrirMP = ::abrirMP,
-                        alCobrar = { d, c -> cobrarDeuda(d.id, d.tp, d.previo, d.monto, c) },
-                        alDevolviFavor = { d -> almacen.cobrado(d.id, false, d.efectivo); vuelta++; aviso("Listo: se lo devolviste") },
-                        alAbrirPersona = { personaAbierta = it.fecha to it.tp },
-                        alNoPagaron = { d -> almacen.noPagaron(d.id, d.previo); vuelta++; aviso("Pasó a ser un gasto tuyo") },
-                        alPeriodoNuevo = { irAPeriodoNuevo = true; Vistas.plan = 0; pestana = Destino.PLAN },
-                        alIrAPlan = { Vistas.plan = 0; pestana = Destino.PLAN },
-                        alOjo = { if (Privacidad.mostrando || estado.pin.isEmpty()) Privacidad.mostrando = !Privacidad.mostrando else pidiendoPinOjo = true },
-                        alCompartir = { hojaHoy = "resumen" },
-                        alIA = { hojaHoy = "ia" },
-                        alAnotar = { abrirAnotar() },
-                        alDictar = { abrirAnotar(dictar = true) },
-                        taller = taller, alAnotarTaller = { abrirTaller() }, alGuardarTaller = { almacen.guardarTaller(it); vuelta++ },
-                        alPlanes = { Vistas.plan = 1; pestana = Destino.PLAN }, alCobrarSeccion = { hojaHoy = "cobrar" },
-                        alObjetivo = { n -> almacen.aplicarObjetivo(n); vuelta++; aviso(if (n > 0) "Listo: tu límite de hoy ahora es ${pesos(n)}" else "Volviste a tu límite normal") },
-                        alRecalibrar = { almacen.recalibrar(); vuelta++; aviso("Recalibrado desde hoy") },
-                        alQuitarRecal = { almacen.quitarRecalibracion(); vuelta++ },
-                        alSalirDemo = { almacen.salirDemo(); vuelta++; aviso("Volviste a tus datos") },
-                        alReproducirDemo = ::reproducirDemo,
-                        avisoCopia = run {
+                val tocar: (Movimiento) -> Unit = { editando = it; conDictado = false; tallerAlAbrir = false; montoIni = ""; partesIni = emptyMap(); queLlevoIni = emptyMap(); notaIni = ""; cosasEnPago = null; hojaAbierta = true }
+                val avisoCopia: (@Composable () -> Unit)? = run {
                             val auto = com.miplata.reloaded.datos.CopiaAutomatica.uri(ctx) != null
                             val ultima = maxOf(prefsCopia.getLong("ultima", 0), com.miplata.reloaded.datos.CopiaAutomatica.ultima(ctx))
                             val dias = if (ultima > 0) ((System.currentTimeMillis() - ultima) / 86_400_000L).toInt() else null
@@ -409,10 +425,28 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
                                 TarjetaAvisoCopia(dias, alGuardar = { abrirExportar() }, alAutomatica = { elegirCopia.launch("mi-plata-copia-automatica.json") },
                                     alMasTarde = { prefsCopia.edit().putLong("posponer", System.currentTimeMillis() + 3 * 86_400_000L).apply(); avisoCopiaVersion++ })
                             }) else null
-                        })
-                    Destino.PLAN -> PantallaPlan(estado, almacen, { vuelta++ }, ::aviso, ::pagarMP, irAPeriodoNuevo, alAbrirPeriodo = { irAPeriodoNuevo = false },
-                        alAbrirFondo = { hojaHoy = "fondo" }, alAbrirTaller = { hojaHoy = "taller" })
-                    Destino.MAS -> PantallaMas(estado, version, AccionesAjustes(
+                        }
+                Column(Modifier.fillMaxSize()) {
+                    IndicadorPaginas(pager.currentPage) { irA(it) }
+                    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1) { pagina ->
+                        when (pagina) {
+                            0 -> PaginaDias(estado, tocar,
+                                alAbrirCuentas = { hojaHoy = "cuentas" }, alAbrirFondo = { hojaHoy = "fondo" }, alMeDeben = { hojaHoy = "medeben" },
+                                alObjetivo = { n -> almacen.aplicarObjetivo(n); vuelta++; aviso(if (n > 0) "Listo: tu límite de hoy ahora es ${pesos(n)}" else "Volviste a tu límite normal") },
+                                alRecalibrar = { almacen.recalibrar(); vuelta++; aviso("Recalibrado desde hoy") },
+                                alQuitarRecal = { almacen.quitarRecalibracion(); vuelta++ })
+                            1 -> PantallaViva(estado, nombre.ifEmpty { "Martín" }, taller, accionesViva, avisoCopia) { irA(it) }
+                            else -> PantallaPlan(estado, almacen, { vuelta++ }, ::aviso, ::pagarMP, irAPeriodoNuevo, alAbrirPeriodo = { irAPeriodoNuevo = false },
+                                alAbrirFondo = { hojaHoy = "fondo" }, alAbrirTaller = { hojaHoy = "taller" })
+                        }
+                    }
+                }
+                /* Más (ajustes): se abre arriba de todo desde el engranaje o pidiéndoselo a la charla */
+                androidx.compose.animation.AnimatedVisibility(masAbierto, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
+                    androidx.activity.compose.BackHandler { masAbierto = false }
+                    Box(Modifier.fillMaxSize().background(k.fondo)) {
+                        PantallaMas(estado, version, AccionesAjustes(
                         importar = abrirImportar, exportar = abrirExportar,
                         nombre = { campo("nombre", JsonPrimitive(it)); aviso("Guardado") },
                         aviso = { campo("aviso", num(it)) },
@@ -448,11 +482,11 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
                         copias = (estado.crudo["copias"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("iso").texto() } ?: emptyList(),
                         restaurarCierre = { i -> if (almacen.cambiarSiHace { com.miplata.reloaded.nucleo.Periodo.restaurarCierre(it, i) }) { vuelta++; aviso("Restaurado") } },
                         reproducirDemo = ::reproducirDemo,
-                        demo = { on -> if (on) { almacen.entrarDemo(estadoDemo(almacen.crudo)); pestana = Destino.PULSO; Vistas.pulso = 0; aviso("Modo demo: tus datos quedaron guardados aparte") }
+                        demo = { on -> if (on) { almacen.entrarDemo(estadoDemo(almacen.crudo)); irA(1); aviso("Modo demo: tus datos quedaron guardados aparte") }
                                        else { almacen.salirDemo(); aviso("Volviste a tus datos") }; vuelta++ },
                         borrarTodo = { pin ->
                             if (estado.pin.isNotEmpty() && !almacen.pinCorrecto(pin)) "PIN incorrecto."
-                            else { almacen.borrarTodo(); vuelta++; pestana = Destino.PULSO; aviso("Listo: la app quedó vacía"); null }
+                            else { almacen.borrarTodo(); vuelta++; irA(1); aviso("Listo: la app quedó vacía"); null }
                         },
                         tema = { campo("tema", JsonPrimitive(it)) },
                         color = { campo("color", JsonPrimitive(it)) },
@@ -471,6 +505,8 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
                             (if (!AvisoReserva.alarmasExactas(ctx)) " Puede llegar tarde (Android ahorra batería)." else "")
                         },
                     ))
+                        IconButton(onClick = { masAbierto = false }, Modifier.align(Alignment.TopEnd).padding(6.dp)) { Icon(Icons.Outlined.Close, "Cerrar ajustes", tint = k.texto) }
+                    }
                 }
             }
         }
@@ -497,7 +533,7 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
                     if (!almacen.pinCorrecto(actual)) "Escribí el PIN actual para quitarlo."
                     else { almacen.quitarPin(); vuelta++; hojaHoy = ""; aviso("PIN quitado"); null }
                 })
-            "ia" -> PantallaIA(estado, { hojaHoy = "" }) { hojaHoy = ""; pestana = Destino.MAS }
+            "ia" -> PantallaIA(estado, { hojaHoy = "" }) { hojaHoy = ""; masAbierto = true }
             "resumen" -> HojaResumen(com.miplata.reloaded.exportar.Exportar.resumenTexto(estado, Fechas.hoy()), { hojaHoy = "" },
                 alCompartir = { compartirTexto(it) }, alWhatsApp = { compartirTexto(it, "com.whatsapp") },
                 alCopiar = { MercadoPago.copiar(ctx, "Resumen", it); aviso("Copiado") })
@@ -528,6 +564,18 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
                 alFoto = { elegirFoto = true }, leyendoFoto = leyendoFoto, alPermisoAvisos = { asegurarNotis() })
             "dejar" -> DialogoDejarEnDisponible(pendienteDejar, Nucleo.calcular(estado, Fechas.hoy()).faltan, { hojaHoy = "" }) {
                 almacen.dejarEnDisponible(it); vuelta++; hojaHoy = ""; aviso("Listo: ${pesos(it)} quedan en tu disponible, repartidos en los días que quedan") }
+            "medeben" -> Hoja({ hojaHoy = "" }, "Me deben") {
+                val l = deudas(estado)
+                if (l.isEmpty()) Subtitulo("Nadie te debe nada. Para anotar, decile a la charla \"me deben 5000 de facturas\".")
+                else TarjetaMeDeben(l, { d, co -> cobrarDeuda(d.id, d.tp, d.previo, d.monto, co) },
+                    { d -> almacen.noPagaron(d.id, d.previo); vuelta++; aviso("Pasó a ser un gasto tuyo") },
+                    { d -> almacen.cobrado(d.id, false, d.efectivo); vuelta++; aviso("Listo: se lo devolviste") },
+                    taller, { almacen.guardarTaller(it); vuelta++ })
+            }
+            "movs" -> Hoja({ hojaHoy = "" }, "Gastos y entradas") {
+                TarjetaGastosYEntradas(estado, { m -> hojaHoy = ""; editando = m; conDictado = false; tallerAlAbrir = false; montoIni = ""; partesIni = emptyMap(); queLlevoIni = emptyMap(); notaIni = ""; cosasEnPago = null; hojaAbierta = true },
+                    taller) { g -> hojaHoy = ""; personaAbierta = g.fecha to g.tp }
+            }
             "pase" -> DialogoYaPase(pendientePase, { hojaHoy = "" }) { almacen.sumarPasado(it); vuelta++; hojaHoy = ""; aviso("Anotado: pasaste ${pesos(it)} a tu reserva") }
         }
     }
@@ -615,16 +663,36 @@ fun App(almacen: Almacen, version: String, bloqueada: MutableState<Boolean>, ped
     )
 
     /* La tarjeta de una persona de "Me deben", levantada al frente (fuera del borroso) */
-    LaunchedEffect(pestana) { com.miplata.reloaded.ui.FocoDeuda.cerrarYa() }
+    LaunchedEffect(pager.currentPage, masAbierto) { com.miplata.reloaded.ui.FocoDeuda.cerrarYa() }
 
     /* "Ayudá al creador" flotante: burbuja que se convierte en el cartel grande */
-    ColaboraFlotante(puede = estado != null && pestana == Destino.PULSO && !estado.demo && !Demo.corriendo &&
+    ColaboraFlotante(puede = estado != null && pager.currentPage == 1 && !masAbierto && !estado.demo && !Demo.corriendo &&
         estado.spent.size >= 5 && hojaHoy.isEmpty() && !hojaAbierta && com.miplata.reloaded.ui.FocoDeuda.clave == null,
         alCopiar = { MercadoPago.copiar(ctx, "Alias", MercadoPago.ALIAS_CREADOR); aviso("Alias copiado: ${MercadoPago.ALIAS_CREADOR} 🙌") },
         alAbrirMP = ::abrirMP,
         alYaColabore = { Colabora.yaColaboro(ctx); aviso("¡Gracias de corazón! 💚") },
         alCambiarAbierto = { colaboraAbierta = it },
-        corazon = estado != null && pestana == Destino.PULSO && hojaHoy.isEmpty() && !hojaAbierta && com.miplata.reloaded.ui.FocoDeuda.clave == null && !Demo.vitrina && !Demo.bienvenida)
+        corazon = estado != null && pager.currentPage == 1 && !masAbierto && hojaHoy.isEmpty() && !hojaAbierta && com.miplata.reloaded.ui.FocoDeuda.clave == null && !Demo.vitrina && !Demo.bienvenida)
+
+    if (dictandoCharla && estado != null) Escuchador({ t -> dictandoCharla = false; Conversacion.enviar(t, accionesViva, nombre.ifEmpty { "Martín" }, alcanceNav) },
+        { dictandoCharla = false }, "Ej: gasté 3000 en nafta")
 
     CapaDemo()
+}
+
+/** Arriba de todo: Días · Charla · Plan (también se pasa deslizando). */
+@Composable
+fun IndicadorPaginas(actual: Int, alElegir: (Int) -> Unit) {
+    val k = LocalColores.current
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        listOf("Días", "Charla", "Plan").forEachIndexed { i, t ->
+            val elegido = i == actual
+            val ancho by androidx.compose.animation.core.animateDpAsState(if (elegido) 22.dp else 6.dp, label = "punto")
+            Row(Modifier.clip(RoundedCornerShape(50)).clickable { alElegir(i) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(ancho).height(6.dp).background(if (elegido) k.verde else k.linea, RoundedCornerShape(50)))
+                Text(" $t", fontSize = 12.sp, color = if (elegido) k.verde else k.suave, fontWeight = if (elegido) FontWeight.Bold else FontWeight.Medium)
+            }
+        }
+    }
 }
